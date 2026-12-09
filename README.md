@@ -70,12 +70,16 @@ LDAP 的安装、配置、排错等**与具体项目无关**的内容，放在�
 - [x] 三阶段演进路线确定
 - [x] LDAP 实现选型：**OpenLDAP**（`slapd 2.6.10+dfsg-1ubuntu5`，2026-12-09 已装好并可运行）
 - [x] Base DN 已改为 **`dc=vhengdata,dc=com`**（2026-12-09 12:56 验证通过）
-- [ ] TLS 启用（当前仅 `ldap:///` + `ldapi:///`，密码明文传输——**用户明确暂缓**）
-- [ ] 主机名修正（现为 `openladp1`，疑为 `openldap` 笔误）
-- [ ] schema 设计
-- [ ] CMDB 现有登录方式核实
-- [ ] 管理界面（选型已定：先用 Apache Directory Studio，见 `LDAP.tex` 第 9 章）
-- [ ] 部署
+- [x] 主机名修正为 `openldap1`
+- [x] schema 设计（`docs/schema设计.md`）
+- [x] CMDB 现有登录方式核实（`docs/架构设计.md` 4.1.1）
+- [x] 管理界面选型：Apache Directory Studio（见 `LDAP.tex` 第 9 章），已连上
+- [ ] TLS 启用（当前仅 `ldap:///` + `ldapi:///`，密码明文传输——**用户明确暂缓**；**注意：阶段 A 的前置依赖**）
+- [ ] 建库 L4 + ACL（L5）
+- [ ] CMDB 阶段 A 改造（C1→C5，见待办清单）
+
+**所有待办与阻塞关系集中见 [`docs/待办清单.md`](docs/待办清单.md)。**
+本项目当前**暂缓推进**——用户优先处理 CMDB 其他紧急调整。
 
 ## 环境实况（2026-12-09）
 
