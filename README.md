@@ -118,9 +118,29 @@ creatorsName: cn=admin,dc=nodomain
    **不建议将就 `dc=nodomain`**：所有 DN、服务账号绑定 DN、ACL 里的 `by dn.exact=...`、
    以及后续 HR 系统的数据映射都会写死这个后缀，将来迁移是全局改动。
 
-   **改之前需确认**：公司的正式域名（或约定的内部域名）是什么，Base DN 建议与内部 DNS 对齐。
+   **已确认（2026-12-09）：公司域名 `vhengdata.com`，Base DN 定为 `dc=vhengdata,dc=com`。**
 3. **主机名 `openladp1`**：`ladp` 应为 `ldap`。趁现在改比部署完再改便宜得多
    （改主机名后证书、Kerberos 主体、客户端配置都要跟）。
+
+### 后缀与 DNS 是两回事（「内网能不能用」的回答）
+
+**能。`dc=vhengdata,dc=com` 只是目录树的命名，LDAP 客户端不会去解析 `vhengdata.com`。**
+
+| 项目 | 值 | 依赖 DNS 解析吗 |
+|---|---|---|
+| Base DN（目录后缀） | `dc=vhengdata,dc=com` | **不依赖**——纯字符串标识，写在哪都能用 |
+| 客户端连接地址 | `ldap://192.168.4.x`（或 `ldap://ldap01.vhengdata.com`） | 用 IP 不依赖；用域名时需内网 DNS 有该 A 记录 |
+| TLS 证书主机名 | 以后启用 `ldaps:///` 时，证书 CN/SAN 要匹配连接地址 | 依赖（所以主机名要先改对） |
+
+推论：
+
+- 内网完全不通公网也无所谓，`dc=vhengdata,dc=com` 照样 bind、照样 search；
+- 用公司注册的公网域名作 LDAP 后缀是**标准做法**（AD 同样推荐），
+  不存在「公网域名在内网用不了」的问题——因为后缀压根不走 DNS；
+- 真正需要内网 DNS 的只有**连接地址**：若希望客户端写域名而非 IP，
+  在内网 DNS 加一条 `ldap01.vhengdata.com → LDAP 服务器内网 IP` 的 A 记录即可；
+- **两级后缀足够**，不要为了「留扩展空间」擅自改成 `dc=corp,dc=vhengdata,dc=com`——
+  层级一旦写入所有 DN，日后更难改。
 
 ### 救急通道：忘了 RootPW 也能改配置
 
