@@ -69,7 +69,7 @@ LDAP 的安装、配置、排错等**与具体项目无关**的内容，放在�
 - [x] 架构边界确定（认证 vs 授权分离）
 - [x] 三阶段演进路线确定
 - [x] LDAP 实现选型：**OpenLDAP**（`slapd 2.6.10+dfsg-1ubuntu5`，2026-12-09 已装好并可运行）
-- [ ] Base DN 配置（装完可能还是空的，需核实 `olcSuffix`）
+- [x] Base DN 已核实：当前是 **`dc=nodomain`**（Ubuntu 安装时的占位默认值），**待改为公司正式域名**
 - [ ] TLS 启用（当前仅 `ldap:///` + `ldapi:///`，密码明文传输——**用户明确暂缓**）
 - [ ] 主机名修正（现为 `openladp1`，疑为 `openldap` 笔误）
 - [ ] schema 设计
@@ -86,14 +86,51 @@ root@openladp1:~# systemctl status slapd
   Active: active (running) since Wed 2026-12-09 10:44:57 CST
 ```
 
+### 核实结果（2026-12-09 11:44）
+
+```
+olcDatabase={1}mdb,cn=config
+olcDbDirectory: /var/lib/ldap
+olcSuffix: dc=nodomain
+
+# 数据库内容：只有一条根节点
+dn: dc=nodomain
+objectClass: top / dcObject / organization
+o: nodomain
+dc: nodomain
+creatorsName: cn=admin,dc=nodomain
+
+# ldapsearch -x -H ldap://localhost -b "" -s base
+# → RootDSE，result: 0 Success
+```
+
 三点要注意：
 
 1. **没有 `ldaps:///`**，也没有 StartTLS——目前所有 bind 密码明文过网。生产前必须补。
-2. **Base DN 未确认**。`slapd` 安装包若走了 `dpkg` 的非交互路径，`olcSuffix` 会是空的，
-   而空目录里什么也建不了。核实命令：
-   ```bash
-   slapcat -n 0 | grep -i "olcSuffix\|olcRootDN"
-   ```
-   若为空，用 `dpkg-reconfigure slapd` 重设，或手工 `ldapadd` 一份 `cn=config` 的修改 LDIF。
+2. **Base DN 不是空的，但是 `dc=nodomain`**——这是 Debian/Ubuntu 安装向导在域名留空时的
+   自动兜底值，属占位符，**生产前必须改**。好在库里目前**只有根节点一条记录**，
+   现在改代价最小：每多接一个系统，就多一处 DN 要跟着迁移。
+
+   改法：`dpkg-reconfigure slapd`，DNS domain name 填公司正式域名，
+   「Move old database files before creating new ones?」选 **Yes**（旧库会被挪到备份位置）。
+   **注意**：改完 RootDN 会变成 `cn=admin,<新后缀>`，RootPW 也要重设。
+
+   **不建议将就 `dc=nodomain`**：所有 DN、服务账号绑定 DN、ACL 里的 `by dn.exact=...`、
+   以及后续 HR 系统的数据映射都会写死这个后缀，将来迁移是全局改动。
+
+   **改之前需确认**：公司的正式域名（或约定的内部域名）是什么，Base DN 建议与内部 DNS 对齐。
 3. **主机名 `openladp1`**：`ladp` 应为 `ldap`。趁现在改比部署完再改便宜得多
    （改主机名后证书、Kerberos 主体、客户端配置都要跟）。
+
+### 救急通道：忘了 RootPW 也能改配置
+
+即使 RootPW 丢失，只要能 `sudo` 到 root，就能走 `ldapi:///` 的 EXTERNAL 认证直接改 `cn=config`：
+
+```bash
+sudo ldapmodify -Y EXTERNAL -H ldapi:/// -f change.ldif
+sudo slapcat -n 0 | grep -i rootpw    # 看是否已设 RootPW（哈希形式）
+```
+
+依据是 `olcDatabase={0}config,cn=config` 里的这条 ACL：
+`by dn.exact=gidNumber=0+uidNumber=0,cn=peercred,cn=external,cn=auth manage`。
+即本机 root 进程通过 Unix socket 有权管理配置——这也是「不开放 ldaps 时仍能安全运维」的临时手段。
