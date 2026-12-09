@@ -142,6 +142,31 @@ creatorsName: cn=admin,dc=nodomain
 - **两级后缀足够**，不要为了「留扩展空间」擅自改成 `dc=corp,dc=vhengdata,dc=com`——
   层级一旦写入所有 DN，日后更难改。
 
+### 重新配置 slapd：交互问题逐题答案（2026-12-09）
+
+执行 `sudo dpkg-reconfigure slapd` 时，机器未装 dialog 会回退到 Readline 文本前端，
+提示 `debconf: unable to initialize frontend: Dialog` 属正常现象，功能一致，继续即可。
+
+| # | 问题 | 答案 | 说明 |
+|---|---|---|---|
+| 1 | Omit OpenLDAP server configuration? | **`no`** | 选 yes 会跳过全部配置，不建库——直接回车有风险，要明确输入 no |
+| 2 | DNS domain name | `vhengdata.com` | 生成后缀 `dc=vhengdata,dc=com` |
+| 3 | Organization name | `vhengdata` | 只填 `o=` 属性，影响不大 |
+| 4 | Administrator password | （设强口令） | RootDN 密码，屏幕不回显属正常 |
+| 5 | Confirm password | （重复一遍） | |
+| 6 | Database backend to use | `MDB` | 新版通常只有 MDB 一个选项 |
+| 7 | Remove database when slapd is purged? | `no` | 卸载时不删数据，保险 |
+| 8 | Move old database files before creating new ones? | **`yes`** | **关键**：把旧 `dc=nodomain` 库挪走，否则新后缀可能建不起来 |
+
+验证：
+
+```bash
+sudo ldapsearch -x -H ldap://localhost -b "dc=vhengdata,dc=com" -s base "(objectclass=*)"
+sudo slapcat -n 0 | grep -i "olcSuffix\|olcRootDN"
+```
+
+期望看到 `dn: dc=vhengdata,dc=com` 与 `olcSuffix: dc=vhengdata,dc=com`。
+
 ### 救急通道：忘了 RootPW 也能改配置
 
 即使 RootPW 丢失，只要能 `sudo` 到 root，就能走 `ldapi:///` 的 EXTERNAL 认证直接改 `cn=config`：
