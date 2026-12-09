@@ -52,9 +52,10 @@
 LDAP 的安装、配置、排错等**与具体项目无关**的内容，放在知识库：
 
 > **`D:/Git/wfbook/网络服务/Database/LDAP/`**
-> - `LDAP.tex` — 书稿（979 行）：基础概念、安装、配置、目录设计、ACL、安全、故障排查、完整演练，
+> - `LDAP.tex` — 书稿（1116 行）：基础概念、安装、配置、目录设计、ACL、安全、故障排查、完整演练，
 >   以及第 8 章「LDAP 与 HR / 业务系统集成方案」（职责边界与数据分层、服务账号设计、
->   **离职禁用的关键陷阱**、存量用户迁移与切换路线、一致性/高可用/审计）
+>   **离职禁用的关键陷阱**、存量用户迁移与切换路线、一致性/高可用/审计），
+>   第 9 章「管理工具与 Web 界面」（Directory Studio / LAM / phpLDAPadmin 选型与操作）
 > - `OpenLDAP/OpenLDAP.md` — OpenLDAP 手册级笔记（约 2.1 万行）
 
 **注意**：该文档第 8 章已覆盖与本文档相近的主题，**且细节更充分**。
@@ -67,7 +68,32 @@ LDAP 的安装、配置、排错等**与具体项目无关**的内容，放在�
 
 - [x] 架构边界确定（认证 vs 授权分离）
 - [x] 三阶段演进路线确定
-- [ ] LDAP 实现选型（OpenLDAP / 389-DS / AD / FreeIPA）
+- [x] LDAP 实现选型：**OpenLDAP**（`slapd 2.6.10+dfsg-1ubuntu5`，2026-12-09 已装好并可运行）
+- [ ] Base DN 配置（装完可能还是空的，需核实 `olcSuffix`）
+- [ ] TLS 启用（当前仅 `ldap:///` + `ldapi:///`，密码明文传输——**用户明确暂缓**）
+- [ ] 主机名修正（现为 `openladp1`，疑为 `openldap` 笔误）
 - [ ] schema 设计
 - [ ] CMDB 现有登录方式核实
+- [ ] 管理界面（选型已定：先用 Apache Directory Studio，见 `LDAP.tex` 第 9 章）
 - [ ] 部署
+
+## 环境实况（2026-12-09）
+
+```
+root@openladp1:~# systemctl status slapd
+  slapd 2.6.10+dfsg-1ubuntu5
+  -h "ldap:/// ldapi:///"
+  Active: active (running) since Wed 2026-12-09 10:44:57 CST
+```
+
+三点要注意：
+
+1. **没有 `ldaps:///`**，也没有 StartTLS——目前所有 bind 密码明文过网。生产前必须补。
+2. **Base DN 未确认**。`slapd` 安装包若走了 `dpkg` 的非交互路径，`olcSuffix` 会是空的，
+   而空目录里什么也建不了。核实命令：
+   ```bash
+   slapcat -n 0 | grep -i "olcSuffix\|olcRootDN"
+   ```
+   若为空，用 `dpkg-reconfigure slapd` 重设，或手工 `ldapadd` 一份 `cn=config` 的修改 LDIF。
+3. **主机名 `openladp1`**：`ladp` 应为 `ldap`。趁现在改比部署完再改便宜得多
+   （改主机名后证书、Kerberos 主体、客户端配置都要跟）。
