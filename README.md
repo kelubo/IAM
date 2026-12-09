@@ -69,7 +69,7 @@ LDAP 的安装、配置、排错等**与具体项目无关**的内容，放在�
 - [x] 架构边界确定（认证 vs 授权分离）
 - [x] 三阶段演进路线确定
 - [x] LDAP 实现选型：**OpenLDAP**（`slapd 2.6.10+dfsg-1ubuntu5`，2026-12-09 已装好并可运行）
-- [x] Base DN 已核实：当前是 **`dc=nodomain`**（Ubuntu 安装时的占位默认值），**待改为公司正式域名**
+- [x] Base DN 已改为 **`dc=vhengdata,dc=com`**（2026-12-09 12:56 验证通过）
 - [ ] TLS 启用（当前仅 `ldap:///` + `ldapi:///`，密码明文传输——**用户明确暂缓**）
 - [ ] 主机名修正（现为 `openladp1`，疑为 `openldap` 笔误）
 - [ ] schema 设计
@@ -166,6 +166,24 @@ sudo slapcat -n 0 | grep -i "olcSuffix\|olcRootDN"
 ```
 
 期望看到 `dn: dc=vhengdata,dc=com` 与 `olcSuffix: dc=vhengdata,dc=com`。
+
+### 验证结果（2026-12-09 12:56，已通过）
+
+`dpkg-reconfigure slapd` 逐题按上表作答后：
+
+```
+ldapsearch -x -H ldap://localhost -b "dc=vhengdata,dc=com" -s base
+→ dn: dc=vhengdata,dc=com / o: vhengdata / dc: vhengdata
+→ result: 0 Success，numEntries: 1
+
+slapcat -n 0 | grep -i "olcSuffix\|olcRootDN"
+→ olcSuffix: dc=vhengdata,dc=com
+→ olcRootDN: cn=admin,cn=config                    ← config 库（{0}config）的 RootDN
+→ olcRootDN: cn=admin,dc=vhengdata,dc=com          ← 业务库（{1}mdb）的 RootDN
+```
+
+两处 `olcRootDN` 不冲突：前者管 `cn=config` 配置库（本机 root 走 EXTERNAL 认证），
+后者管业务目录（日常增删改查用它）。业务库 RootDN 已随后缀自动更新为 `cn=admin,dc=vhengdata,dc=com`。
 
 ### 救急通道：忘了 RootPW 也能改配置
 
