@@ -1,0 +1,17 @@
+# 凭据与敏感配置绝不入库
+*.secret
+*.pass
+*.key
+.env
+.env.local
+ldap-secrets*
+
+# 部署产物
+*.log
+*.pid
+
+# 编辑器
+.vscode/
+.idea/
+*.swp
+.DS_Store
